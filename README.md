@@ -1,11 +1,57 @@
+<div align="center">
+
 # AI PR Reviewer
 
-[![GitHub Actions](https://img.shields.io/badge/GitHub%20Action-AI%20PR%20Review-purple?logo=github)](https://github.com/AndreaBonn/ai-pr-reviewer)
+[![CI](https://github.com/AndreaBonn/ai-pr-reviewer/actions/workflows/test.yml/badge.svg)](https://github.com/AndreaBonn/ai-pr-reviewer/actions/workflows/test.yml)
+[![Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/AndreaBonn/ai-pr-reviewer/main/badges/test-badge.json)](https://github.com/AndreaBonn/ai-pr-reviewer/actions/workflows/test.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/AndreaBonn/ai-pr-reviewer/main/badges/coverage-badge.json)](https://github.com/AndreaBonn/ai-pr-reviewer/actions/workflows/test.yml)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Security Policy](https://img.shields.io/badge/security-policy-blueviolet.svg)](SECURITY.md)
+[![GitHub Actions](https://img.shields.io/badge/GitHub%20Action-AI%20PR%20Review-purple?logo=github)](https://github.com/AndreaBonn/ai-pr-reviewer)
+
+</div>
 
 [Italiano](README.it.md) | **English**
 
 A GitHub Action that automatically reviews Pull Requests using an LLM and posts a structured code review as a PR comment. Supports **Groq**, **Gemini**, **Anthropic** and **OpenAI**, with automatic fallback between providers.
+
+---
+
+## Architecture
+
+```mermaid
+%%{init: {'theme': 'default'}}%%
+graph LR
+  gh_actions["GitHub Actions<br/>PR Event"]
+  review["review.py<br/>Orchestrator"]
+  config["config.py<br/>Env Parsing"]
+  filters["filters.py<br/>File Filtering"]
+  prompt_mod["prompt.py<br/>Prompt Builder"]
+  gh_client["github_client.py<br/>API Wrapper"]
+  providers["providers.py<br/>LLM Strategy"]
+  gh_api[("GitHub API")]
+  llm_api["LLM APIs<br/>Groq / Gemini /<br/>Anthropic / OpenAI"]
+
+  gh_actions -->|"env vars"| review
+  review --> config
+  review --> gh_client
+  review --> filters
+  review --> prompt_mod
+  review --> providers
+  gh_client -->|"REST"| gh_api
+  providers -->|"HTTP"| llm_api
+
+  classDef core fill:#2563eb,stroke:#1d4ed8,color:#fff
+  classDef engine fill:#059669,stroke:#047857,color:#fff
+  classDef data fill:#d97706,stroke:#b45309,color:#fff
+  classDef ext fill:#6b7280,stroke:#4b5563,color:#fff
+
+  class review core
+  class config,filters,prompt_mod,providers engine
+  class gh_client data
+  class gh_actions,gh_api,llm_api ext
+```
 
 ---
 
@@ -82,6 +128,48 @@ The action posts a review comment on the PR. Pushing new commits updates the exi
 ## Provider Fallback
 
 If a provider fails (rate limit, downtime), the action automatically tries the next one in the list. Each provider gets its own retry cycle before falling back.
+
+```mermaid
+%%{init: {'theme': 'default'}}%%
+graph TD
+  start_node(["call_llm_with_fallback"])
+  pick_provider["Pick next provider<br/>from chain"]
+  call_retry["call_llm_with_retry"]
+  attempt["Send request to LLM API"]
+  check_result{"Success?"}
+  check_retryable{"Retryable<br/>error?"}
+  backoff["Wait 2s / 4s<br/>exponential backoff"]
+  check_attempts{"Attempts<br/>&lt; 3?"}
+  more_providers{"More providers<br/>in chain?"}
+  success_node(["Return review text"])
+  fail_node(["Raise ProviderError"])
+  non_retryable["Non-retryable<br/>401 / 403 / 413"]
+
+  start_node --> pick_provider
+  pick_provider --> call_retry
+  call_retry --> attempt
+  attempt --> check_result
+  check_result -->|"Yes"| success_node
+  check_result -->|"No"| check_retryable
+  check_retryable -->|"No"| non_retryable
+  non_retryable --> more_providers
+  check_retryable -->|"Yes"| check_attempts
+  check_attempts -->|"Yes"| backoff
+  backoff --> attempt
+  check_attempts -->|"No"| more_providers
+  more_providers -->|"Yes"| pick_provider
+  more_providers -->|"No"| fail_node
+
+  classDef core fill:#2563eb,stroke:#1d4ed8,color:#fff
+  classDef engine fill:#059669,stroke:#047857,color:#fff
+  classDef ext fill:#6b7280,stroke:#4b5563,color:#fff
+  classDef data fill:#d97706,stroke:#b45309,color:#fff
+
+  class start_node,success_node core
+  class call_retry,attempt,backoff engine
+  class check_result,check_retryable,check_attempts,more_providers data
+  class non_retryable,fail_node,pick_provider ext
+```
 
 ### Multi-provider
 
@@ -180,6 +268,16 @@ Found an issue? [Report it here](https://github.com/AndreaBonn/ai-pr-reviewer/is
 ## Support
 
 If this action is useful to you, consider giving it a [star on GitHub](https://github.com/AndreaBonn/ai-pr-reviewer).
+
+## Support the project
+
+AI PR Reviewer is free to use. If it helps you and you want to give something back, you can leave a tip via PayPal. The amount is up to you and it is entirely optional.
+
+<div align="center">
+
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](https://paypal.me/AndreaBonacci19)
+
+</div>
 
 ## License
 

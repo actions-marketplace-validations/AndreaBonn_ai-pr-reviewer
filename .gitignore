@@ -14,11 +14,14 @@ build/
 .ruff_cache/
 .coverage
 htmlcov/
+coverage/
+coverage.json
 doc_progetto/
 node_modules/
 *.so
 *.dylib
 .DS_Store
 Thumbs.db
-docs/
+docs/*
+!docs/ARCHITECTURE.md
 CLAUDE.md
